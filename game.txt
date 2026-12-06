@@ -56,4 +56,230 @@ void initializeGame() {
     paused = false;
 
     placeFood();
+} 
+void drawGame() {
+    clear();
+
+    mvprintw(0, 2, "============== SNAKE GAME ==============");
+    mvprintw(1, 2, "Skor: %d", score);
+
+    for (int x = 0; x < WIDTH + 2; x++) {
+        mvaddch(3, x + 2, '#');
+        mvaddch(HEIGHT + 4, x + 2, '#');
+    }
+
+    for (int y = 0; y < HEIGHT; y++) {
+        mvaddch(y + 4, 2, '#');
+        mvaddch(y + 4, WIDTH + 3, '#');
+    }
+
+    attron(COLOR_PAIR(2) | A_BOLD);
+    mvaddch(food.y + 4, food.x + 3, '*');
+    attroff(COLOR_PAIR(2) | A_BOLD);
+
+    for (int i = 0; i < (int)snake.size(); i++) {
+        if (i == 0) {
+            attron(COLOR_PAIR(1) | A_BOLD);
+            mvaddch(snake[i].y + 4, snake[i].x + 3, 'O');
+            attroff(COLOR_PAIR(1) | A_BOLD);
+        } else {
+            mvaddch(snake[i].y + 4, snake[i].x + 3, 'o');
+        }
+    }
+
+    mvprintw(HEIGHT + 6, 2, "Kontrol: W/A/S/D atau tombol panah");
+    mvprintw(HEIGHT + 7, 2, "P: Pause   Q: Keluar");
+
+    if (paused) {
+        mvprintw(HEIGHT + 9, 2, "PERMAINAN DIJEDA");
+    }
+
+    refresh();
+}
+
+bool isOpposite(int newDirection) {
+    return (direction == KEY_UP && newDirection == KEY_DOWN) ||
+           (direction == KEY_DOWN && newDirection == KEY_UP) ||
+           (direction == KEY_LEFT && newDirection == KEY_RIGHT) ||
+           (direction == KEY_RIGHT && newDirection == KEY_LEFT);
+}
+
+void changeDirection(int key) {
+    int newDirection = direction;
+
+    switch (key) {
+        case KEY_UP:
+        case 'w':
+        case 'W':
+            newDirection = KEY_UP;
+            break;
+
+        case KEY_DOWN:
+        case 's':
+        case 'S':
+            newDirection = KEY_DOWN;
+            break;
+
+        case KEY_LEFT:
+        case 'a':
+        case 'A':
+            newDirection = KEY_LEFT;
+            break;
+
+        case KEY_RIGHT:
+        case 'd':
+        case 'D':
+            newDirection = KEY_RIGHT;
+            break;
+    }
+
+    if (!isOpposite(newDirection)) {
+        direction = newDirection;
+    }
+}
+
+void moveSnake() {
+    Point newHead = snake.front();
+
+    switch (direction) {
+        case KEY_UP:
+            newHead.y--;
+            break;
+
+        case KEY_DOWN:
+            newHead.y++;
+            break;
+
+        case KEY_LEFT:
+            newHead.x--;
+            break;
+
+        case KEY_RIGHT:
+            newHead.x++;
+            break;
+    }
+
+    if (newHead.y < 0 || newHead.y >= HEIGHT ||
+        newHead.x < 0 || newHead.x >= WIDTH) {
+        gameOver = true;
+        return;
+    }
+
+    bool eating = samePoint(newHead, food);
+
+    int bodyLimit = (int)snake.size() - (eating ? 0 : 1);
+
+    for (int i = 0; i < bodyLimit; i++) {
+        if (samePoint(newHead, snake[i])) {
+            gameOver = true;
+            return;
+        }
+    }
+
+    snake.push_front(newHead);
+
+    if (eating) {
+        score += 10;
+        placeFood();
+    } else {
+        snake.pop_back();
+    }
+}
+
+void showStartScreen() {
+    clear();
+
+    mvprintw(5, 10, "==================================");
+    mvprintw(6, 10, "            SNAKE GAME");
+    mvprintw(7, 10, "==================================");
+    mvprintw(9, 10, "Makan tanda * untuk menambah skor.");
+    mvprintw(10, 10, "Jangan menabrak dinding atau badan ular.");
+    mvprintw(12, 10, "Tekan tombol apa saja untuk mulai.");
+
+    refresh();
+    getch();
+}
+
+void showEndScreen() {
+    clear();
+
+    mvprintw(6, 12, "GAME OVER!");
+    mvprintw(8, 12, "Skor akhir: %d", score);
+    mvprintw(10, 12, "Tekan R untuk main lagi atau Q untuk keluar.");
+
+    refresh();
+}
+
+int main() {
+    srand((unsigned int)time(0));
+
+    initscr();
+    noecho();
+    cbreak();
+    keypad(stdscr, TRUE);
+    curs_set(0);
+    nodelay(stdscr, TRUE);
+    timeout(120);
+
+    if (has_colors()) {
+        start_color();
+        init_pair(1, COLOR_GREEN, COLOR_BLACK);
+        init_pair(2, COLOR_RED, COLOR_BLACK);
+    }
+
+    bool exitProgram = false;
+
+    while (!exitProgram) {
+        initializeGame();
+        showStartScreen();
+        flushinp();
+
+        while (!gameOver) {
+            drawGame();
+
+            int key = getch();
+
+            if (key == 'q' || key == 'Q') {
+                exitProgram = true;
+                gameOver = true;
+                break;
+            }
+
+            if (key == 'p' || key == 'P') {
+                paused = !paused;
+            }
+
+            if (paused) {
+                continue;
+            }
+
+            if (key != ERR) {
+                changeDirection(key);
+            }
+
+            moveSnake();
+        }
+
+        if (exitProgram) {
+            break;
+        }
+
+        nodelay(stdscr, FALSE);
+        showEndScreen();
+
+        int choice = getch();
+
+        if (choice == 'q' || choice == 'Q') {
+            exitProgram = true;
+        } else if (choice != 'r' && choice != 'R') {
+            exitProgram = true;
+        }
+
+        nodelay(stdscr, TRUE);
+        timeout(120);
+    }
+
+    endwin();
+
+    return 0;
 }
